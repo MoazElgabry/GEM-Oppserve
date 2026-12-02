@@ -27,6 +27,16 @@
 - **Suggested reader label:** “Open · networking-session proposals.”
 - **Funding:** no travel or fee support was confirmed on the reviewed submission page; leave support information unknown unless a separate official source confirms it.
 
+### AIC 2027 Annual Meeting: selected tips-session abstracts
+
+- **Type:** Short invited-session proposal / practical presentation.
+- **Official submission page:** https://community.culturalheritage.org/events/annual-meeting/current-meeting/call-for-submissions
+- **Status:** the main abstract portal is closed, but the official page explicitly says the submission form remains open for three selected tips sessions: Swap Shop (book, paper, and photographic materials), Objects Conservation Tips, and Imaging Tips.
+- **Deadline:** not stated for these organizer-requested late submissions; do not reuse the 15 December networking-event deadline.
+- **Eligibility:** only submit if one of the session organizers requests a late abstract. Accepted formats described on the page are short practical tips; session durations vary from about 5 to 7 minutes.
+- **Funding:** not confirmed on this submission page; leave support unknown.
+- **Editorial caution:** keep separate from networking-event proposals because the audience, format, and deadline are different. Reconfirm the portal remains open and whether a session chair will consider a new submission before publishing.
+
 ## Useful upcoming or attendance records
 
 ### ICE XIV in Paris
@@ -35,7 +45,8 @@
 - **Meeting:** 2027-07-18 through 2027-07-23, Paris.
 - **Paper/poster abstract deadline:** 2026-09-21, closed.
 - **Current action:** registration is open for attendees and accepted speakers; early-bird registration ends 2027-01-31 and late registration ends 2027-05-31.
-- **Presenter condition:** presenting requires IAE membership. The congress page says the association's membership service is suspended until 2027-01-01; accepted speakers without a current membership are asked to wait until then to register as speakers.
+- **Current status:** the official page says abstract decisions are communicated by email on 2026-12-01; accepted speakers must confirm attendance by registering. If an applicant has not received a decision by 2026-12-02, the organizer asks them to contact the congress team.
+- **Presenter condition:** only people who already held valid IAE membership may register as speakers during December 2026. New IAE membership registration is suspended until 2027-01-01; accepted speakers without current membership are asked to wait until then to register as speakers.
 - **Suggested reader label:** “Registration open · abstract call closed.”
 - **Funding:** no participation support was confirmed on the reviewed congress pages; leave it unknown.
 
