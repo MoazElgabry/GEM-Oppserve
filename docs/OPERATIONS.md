@@ -1,0 +1,83 @@
+# GEM-Oppserve Operations Guide
+
+**Status (2026-12-03):** Deployment is authorized by the owner, but no Worker or hosted D1 has been created because Wrangler is unauthenticated. No live identity, AI provider, source feed, or Telegram bot is connected. Local changes include opt-in anonymous shared save counts and an administrator-only verification badge; their local workflow checks pass. The shared local D1 contains two administrator role rows and audit records. Do not mistake those local rows for production staff access.
+
+**Deployment configuration note:** `web/wrangler.jsonc` has no hosted D1 binding. Create and bind a hosted database only after confirming the account's no-card eligibility. Keep source collection, inference, and Telegram disabled in the first deployment. `npm run deploy` is authorized once the live account, D1 binding, production secrets, and OAuth configuration are ready; none of those live settings are currently available. The intended Worker name is `oppserve`; its eventual `workers.dev` URL depends on the account subdomain.
+
+## Safe local workflow
+
+From `web/`:
+
+- `npm run build` type-checks and builds the Worker and browser app.
+- `npm run dev:ui` starts the frontend-only preview. Its admin screens are demonstrative and do not save editorial changes.
+- `npm run dev:d1` runs the Worker against the separate local D1 database, with Cloudflare remote bindings disabled and persistence under ignored `.wrangler/local-d1`.
+- `npm run db:migrate:local` applies migrations only to the local D1 binding. Both commands use `scripts/run-local-runtime.mjs`, which directs Wrangler/Workerd temp and cache state to ignored `.wrangler/runtime-tmp` to avoid a Windows Miniflare directory-creation failure.
+
+**Local runtime evidence (2026-12-03):** the local D1 smoke suites apply all 18 migrations to isolated disposable databases. Anonymous API and staff workflow checks use synthetic records; no migration was applied remotely. The shared local D1 and existing local Worker were not changed by the feature validation. Never add `--remote` to the development smoke commands.
+
+The repeatable local fixture commands are `npm run db:fixture:local` and `npm run db:fixture:local:clear` from `web/`. They use only the isolated local D1 database and the fixed IDs in `scripts/local-d1-fixture.mjs`. The fixture contains invented text and an unpublished draft and is intended only for public API smoke checks. Current evidence: the API returns the published synthetic record with its source/evidence, field filtering returns it, discovery lists it under recent sections, and the private draft stays out of public responses. The fixture was cleared after the check.
+
+Run `npm run smoke:editorial:local` from `web/` for the disposable-database route check. It applies all 18 migrations to a uniquely named local D1 state, injects synthetic identity context into the existing route handlers, then exercises first-admin bootstrap denial, rollback when audit insertion fails, successful creation and audit, replay rejection, anonymous and unmapped denial, editor versus administrator capability boundaries, draft creation, evidence-backed review, stale-write rejection, publication, public visibility, and role revocation. It removes the temporary state afterward. This does not exercise Cloudflare Access JWT validation, deployed Access policies, or live accounts.
+
+Run `npm run smoke:ingestion:local` for the disposable source-collection check. It uses mocked RSS and robots responses, and makes no network requests. It verifies deployment gating, robots and redirect restrictions, review-only candidate persistence, duplicate detection, and daily scan cooldown. It also verifies the editor-to-admin source approval and policy setup path, a budgeted manual source check, and one synthetic feed candidate through private editorial review to public publication; publication requires title and decision-claim evidence. `npm run smoke:ai:local` checks the provider-neutral extraction runner with synthetic model output and no inference call. `npm run smoke:operations:local` checks administrator-only aggregate telemetry, guardrail thresholds, paused feature controls, and public catalogue availability with optional deployment gates closed. `npm run smoke:telegram:local` replaces all network requests with a strict API mock and verifies opt-in, encrypted routing, `/stop`, delivery pause, one evidence-backed digest, delivery budget cooldown and settlement, expired-lease uncertainty handling, and duplicate prevention. All these checks use synthetic data and temporary local databases.
+
+## Editorial workflow when a database and staff identity are available
+
+### One-time first administrator bootstrap
+
+There is no public staff registration or self-promotion route. The first administrator is created only through `POST /api/admin/bootstrap`, which requires a verified staff identity and the `INITIAL_ADMIN_BOOTSTRAP_TOKEN` Worker secret. When Google is configured, this is a signed Google ID token plus the bootstrap secret; the existing Cloudflare Access adapter is used only if Google is not configured. The target database must have no staff rows; the action inserts one administrator and an audit record in a single D1 batch. **The shared local database is already initialized with two administrator rows; never run first-admin bootstrap against it.** The synthetic smoke creates a fresh disposable database for bootstrap tests.
+
+Before using it in any deployed environment:
+
+1. Apply and validate the migrations in that environment.
+2. The local OAuth test client previously received two owner-approved testing-account entries and an additional local origin. The current Google Console state has not been rechecked. Do not sign in with those accounts until explicit approval at the live-account gate. Do not configure Cloudflare Access for this no-card pilot. Keep ordinary staff routes protected by the Worker verifier and D1 role allowlist.
+3. Generate a random URL-safe secret of at least 43 characters and set it as `INITIAL_ADMIN_BOOTSTRAP_TOKEN` using the provider's secret store. Never put it in source, a `vars` block, browser storage, a URL, or an application log.
+4. From a trusted workstation, make one same-origin HTTPS `POST` to `/api/admin/bootstrap` with the secret in `X-Initial-Admin-Token` and a verified Google bearer ID token. Use a client that does not persist request headers or shell history. A successful response is `201`; an already-initialized database returns `409`.
+5. Immediately remove the bootstrap secret. Sign in through the normal staff routes, confirm the administrator entry, then use the staff console to add remaining staff by their Oppserve account references.
+
+The endpoint remains inert without the secret and refuses to create a second bootstrap identity. It does not store the bootstrap token or administrator's email/name; with Google it stores a keyed account reference, provider, random internal staff principal, role, timestamp, and minimal audit event. Synthetic local D1 exercised bootstrap logic before the Google integration; the new provider path, actual ID-token handling, hosted secret removal, and account behavior are not yet verified. Verify them in an isolated environment before relying on bootstrap.
+
+1. Add an official source suggestion and verify its homepage against the organizer or publisher. Select a source type and relevant fields as coverage hints; neither classification establishes trust or fetch permission.
+2. An administrator decides whether the source is trusted and can correct its category/field tags. Classification edits are audited and do not change trust or collection policy. Trusting a source alone does not enable automated collection.
+3. For RSS/Atom or JSON Feed collection, an administrator reviews the source's terms, robots rules, collection URL, host/path allowlist, cadence, timeout, and response-size limit. Keep collection disabled until those checks are recorded.
+4. When a source has no supported feed, an editor can create a private draft by entering the title, exact official page URL, and a short excerpt. The page URL must use the source homepage host or an administrator-approved host; this path does not fetch the page or consume source-scan budget.
+5. Review each collected candidate against its original source page. Dismiss or mark duplicates with an explicit candidate reference. Promote candidates only into private drafts.
+6. Treat AI output as a suggestion. Verify every quoted claim against the linked page, resolve date/fee/funding conflicts explicitly, and leave unsupported details unknown. AI does not publish records.
+7. Attach any already approved organizer, publisher, or funder source to the draft before using it for evidence attribution. The editor can detach an unused source, but a source cited by evidence or the draft's final remaining source cannot be removed. Source changes advance the draft version and are audited. Attaching a source does not validate a claim.
+8. Save the structured record for review. Publication is a separate action; the server rechecks staff capability, current source trust/enabled state, evidence, and record validation.
+9. Archive a published listing only when it should leave public browsing. Archiving retains its record and evidence. Reopen it only when it needs renewed review; reopening resets evidence approval and does not republish it.
+
+## Source collection and resource guardrails
+
+- Keep source collection paused until sources and policies have been reviewed and the local D1 workflow has been validated.
+- Administrators can use “Check feed now” only for a trusted source with an enabled reviewed RSS/Atom or JSON Feed policy. The action requires both collection switches, consumes the same global daily scan budget as scheduled collection, reuses the safe-fetch and candidate-review path, and records an audit event. It may run before the source cadence; use it sparingly because each attempt consumes one scan slot, including blocked or failed fetches.
+- The scheduler is designed to use bounded RSS/Atom or JSON Feed reads. JSON Feed policies accept only version 1.0 or 1.1. It must recheck trusted/enabled source state, cadence, robots rules, redirect host/path policy, content type, response size, and the aggregate daily scan budget on every run.
+- Budget windows are application estimates. They are not Cloudflare account billing or provider quota telemetry. Preserve Cloudflare's account usage dashboard as the authoritative source for provider-level limits.
+- The operations dashboard's 'straight-line pace estimate' projects current-day app counters to midnight UTC using the elapsed day. Treat it as a rough warning only: it does not model bursts, future demand, other Cloudflare projects, or provider-wide usage.
+- Telegram setup-link creation has a separate aggregate-only guard: the daily app budget defaults to 50 requests, creation pauses below 70% of that configured cap, and at most 12 unexpired 15-minute challenges are active at once. Configure `TELEGRAM_LINK_DAILY_BUDGET` (2–10,000) and `TELEGRAM_LINK_ACTIVE_CHALLENGE_CAP` (1–1,000) only after measuring demand; a current UTC day's stored limits can only move downward, with new settings taking effect on the next day. Rejections return HTTP 429 and a retry time. The app stores no IP address or browser identifier for this control. This bounds total writes but does not guarantee per-person fairness; adding such a guarantee would require a separately reviewed rate-limit signal or edge service.
+- When the source budget reaches its configured pause boundary, defer ordinary collection and leave candidates available for manual review. Do not increase the budget to compensate for slow source coverage without measuring usage.
+- AI extraction requires all of: an editor action, an administrator control enabled, the deployment gate enabled, a configured provider binding, and an available daily budget. No default model is selected; compare supported models against a human-checked corpus before choosing one.
+- Telegram linking and delivery require independent administrator controls, deployment flags, an approved retention-policy version, an HTTPS application URL, bot credentials, encryption/lookup keys, and working migrations. Keep both off until opt-in, unsubscribe/deletion, key rotation, cooldown, and delivery reconciliation have been reviewed.
+
+### Provider hard limits to check before a pilot
+
+Cloudflare's Free allowances are account-level constraints, and the provider dashboard is authoritative. As checked on 2026-12-02, Workers Free allows 100,000 requests per day and 10 ms CPU per request; D1 Free allows 5 million rows read/day, 100,000 rows written/day, 500 MB per database, 5 GB total storage, and 10 databases; Workers AI includes 10,000 neurons/day for eligible models. D1 quota exhaustion makes queries fail until the UTC reset. Workers Builds Free allows 3,000 build minutes per month. See [Pilot Readiness](PILOT_READINESS.md) for source links and detail.
+
+Cloudflare's Workers AI pricing also lists GLM-5.3 Flash as paid-only; its planned retirement date was Nov 20, 2026, so do not select it. The published Free allowances do not confirm that every feature can be activated card-free on this particular account. Recheck account and billing status before creating D1 or enabling a model; do not add payment details. Keep the model adapter disabled until a currently available, no-card eligible option is confirmed.
+
+## Privacy and security boundaries
+
+- Public catalogue readers do not need accounts. Reader preferences and saved IDs remain in the browser and are not needed by collection or AI extraction.
+- Do not place names, emails, passwords, staff IDs, secrets, or preferences in public catalogue responses, cache entries, AI prompts, or operational aggregates.
+- Keep the frontend-only preview distinct from real staff authentication. The local Google flow and its configuration exist but browser sign-in has not been tested. `.dev.vars` contains local OAuth-client and HMAC-key settings; it is ignored by Git, must not be packaged, and contains no production secrets. The Google testing-account entries were owner-approved earlier but were not used in this validation pass. No hosted Worker secret or deployment is configured.
+- Before storing real editor, source-evidence, or Telegram records, decide retention and deletion periods, confirm provider handling and data location, and document recovery and incident responsibilities.
+- Never send a Telegram message to a person who has not explicitly linked and started the private bot. `/stop` must remain available while delivery is paused.
+
+## Current operational gaps
+
+- All five local workflow suites were rerun serially on 2026-12-02. The editorial suite exercises the Google verifier using locally signed tokens and an injected JWKS resolver, first-admin bootstrap in a disposable database, and editor/admin access separation. This does not verify Google's hosted JWKS or browser sign-in. The operations suite validates aggregate counters, privacy boundaries, guardrail modes, audited controls, and public catalogue access with optional service gates closed. A live provider-telemetry comparison and account-level quota/pause rehearsal remain open.
+- The shared local D1 has two owner-approved administrator role rows. The bootstrap endpoint must be tested only against a fresh disposable database until a separate deployment/live-account approval is given; hosted secret handling and first-admin recovery are not verified.
+- No real sources, collection policies, AI calls, opportunity records, Telegram subscribers/events/challenges, or messages are configured or used. The local staff mappings and two audit rows are the only non-empty application records in the shared local D1.
+- Real identity-provider behavior, live scheduled triggers, failed/uncertain notification reconciliation, key rotation, deletion beyond Telegram opt-out, and rendered UI accessibility checks still need validation before a pilot. The Telegram panel token/structure pass and staff roster mobile labels are build-checked; the independent code reviewer confirmed the roster fix, but both still need a rendered phone/tablet and keyboard review when browser preview is available.
+- `docs/PILOT_READINESS.md` lists the remaining external-account gates. Passing local smoke checks does not prove deployed behavior.
+- Deployment is owner-authorized; live deployment remains blocked until Cloudflare account authentication, a no-card plan check, hosted D1, production secrets, and Google OAuth production settings are available.
