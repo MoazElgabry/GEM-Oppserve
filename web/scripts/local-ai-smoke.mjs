@@ -59,7 +59,7 @@ async function main() {
     const { reserveInferenceBudget, settleInferenceReservation } = await vite.ssrLoadModule('/worker/ingestion/inference-budget-store.ts')
     const db = platform.env.CATALOGUE_DB
     assert.ok(db, 'local D1 binding is available')
-    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 18)
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 19)
     const env = { CATALOGUE_DB: db }
     const provider = {
       estimateMaximumUnits: () => 100,

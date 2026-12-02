@@ -58,7 +58,7 @@ async function main() {
     const { handleTelegramOptInRequest, handleTelegramWebhookRequest } = await vite.ssrLoadModule('/worker/notifications/telegram-opt-in.ts')
     const db = platform.env.CATALOGUE_DB
     assert.ok(db, 'local D1 binding is available')
-    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 18)
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 19)
     const seededAt = new Date().toISOString()
     await db.batch([
       db.prepare(`INSERT INTO staff_access

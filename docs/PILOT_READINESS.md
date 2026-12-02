@@ -1,6 +1,6 @@
 # GEM-Oppserve pilot readiness
 
-**Status (2026-12-03): the owner authorized deployment.** Local implementation now includes opt-in anonymous shared save counts and an administrator-controlled verification badge; all checks so far use synthetic data and disposable local databases. No hosted Worker or database has been created. The current Cloudflare CLI check is unauthenticated, so production resource state, cardless eligibility, and account quotas remain unverified. The GitHub repository is public and empty; local changes still need a credential-authorized push. No production staff sign-in or OAuth origin has been configured.
+**Status (2026-12-03): the owner authorized deployment.** Local implementation now includes opt-in anonymous shared save counts, a daily write cooldown, an admin usage meter, and an administrator-controlled verification badge; all checks so far use synthetic data and disposable local databases. The public GitHub repository contains the initial source and source-checked candidate note. No hosted Worker or database has been created. Wrangler OAuth timed out without authorization; the consent request included broad write scopes, including billing. Production resource state, cardless eligibility, and account quotas remain unverified. No production staff sign-in or OAuth origin has been configured.
 
 ## Locally verified
 

@@ -225,6 +225,8 @@ type OperationsData = {
   activity: { since: string; total: number; published: number; archived: number; reopenedForReview: number; draftsSaved: number; candidateReviews: number; sourceChanges: number; manualSourceChecks: number; staffChanges: number; controlChanges: number }
   sourceScans: ResourceUse
   sourceScanWindowInitialized: boolean
+  sharedInterestMarks: ResourceUse
+  sharedInterestMarkWindowInitialized: boolean
   inference: ({ configured: false } | (ResourceUse & { configured: true; updatedAt: string }))
   sourceRunsToday: { total: number; succeeded: number; blocked: number; failed: number; running: number }
   sources: Array<{
@@ -1026,11 +1028,12 @@ export default function StaffConsole() {
             </details>
             <div className="staff-ops-secondary">
               <details className="staff-disclosure staff-budget-disclosure">
-                <summary><span>Resource budgets and forecasts</span><span className="staff-disclosure-meta">{Math.max(operations.sourceScans.percent, operations.telegramLinkSetup.budget.percent, operations.telegramDelivery.budget.percent, ...(operations.inference.configured ? [operations.inference.percent] : []))}% of highest app budget used</span></summary>
+                <summary><span>Resource budgets and forecasts</span><span className="staff-disclosure-meta">{Math.max(operations.sourceScans.percent, operations.sharedInterestMarks.percent, operations.telegramLinkSetup.budget.percent, operations.telegramDelivery.budget.percent, ...(operations.inference.configured ? [operations.inference.percent] : []))}% of highest app budget used</span></summary>
               <div className="staff-ops-grid">
               <section className="staff-ops-panel" aria-label="Daily application budgets">
                 <div className="staff-ops-panel-title"><div><span className="staff-eyebrow">DAILY APP BUDGETS</span><h3>Usage before provider limits</h3></div><span>{operations.windowStartUtc} UTC</span></div>
                 <ResourceMeter label="Source scans" item={operations.sourceScans} note={operations.sourceScanWindowInitialized ? 'Project scan counter · pauses optional collection at 70%' : 'No scan recorded today · project ceiling is configured'} />
+                <ResourceMeter label="Anonymous shared saves" item={operations.sharedInterestMarks} note={operations.sharedInterestMarkWindowInitialized ? 'Opt-in mark counter · pauses new marks at 70%; removals stay available' : 'No shared mark today · project ceiling is configured'} />
                 <ResourceMeter label="Telegram setup links" item={operations.telegramLinkSetup.budget} note={`${operations.telegramLinkSetup.activeChallenges} of ${operations.telegramLinkSetup.activeChallengeCap} short-lived links active · pauses at 70% · resets ${new Date(operations.telegramLinkSetup.resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} local time`} />
                 <ResourceMeter label="Telegram messages" item={operations.telegramDelivery.budget} note={operations.telegramDelivery.budgetWindowInitialized ? 'Project message cap · standard sends stop at 70%; deadlines may use reserve to 85%' : 'No message sent today · project ceiling is configured'} />
                 {operations.inference.configured ? <ResourceMeter label="AI inference estimate" item={operations.inference} note="Project estimate from reserved and reported model units; not provider billing." /> : <div className="staff-unconfigured-resource"><b>AI inference</b><span>Budget not configured</span><small>No model usage is being reported to this app.</small></div>}

@@ -48,7 +48,7 @@ try {
   vite = await createServer({ configFile: false, root, logLevel: 'error', server: { middlewareMode: true }, appType: 'custom' })
   const db = platform.env.CATALOGUE_DB
   assert.ok(db)
-  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 18)
+  assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 19)
   const seededAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
   await db.batch([
     db.prepare(`INSERT INTO sources (source_id, name, homepage_url, trust_state, added_by, enabled, created_at, last_checked_at)
@@ -114,7 +114,24 @@ try {
 
   await expectStatus(await worker.fetch(request('/api/interests', { method: 'PUT', body: { opportunityId, deviceToken: 'bad', saved: true } }), env, {}), 400, 'invalid token rejected')
   await expectStatus(await worker.fetch(request('/api/interests', { method: 'PUT', body: { opportunityId, deviceToken: tokenA, saved: true }, origin: 'https://other.test' }), env, {}), 400, 'cross-origin vote rejected')
-  console.log('[local interest/verification smoke] anonymous idempotent save/unsave, public count, editor denial, admin verification/audit, and same-origin checks passed')
+  const limitedEnv = { ...env, SHARED_INTEREST_DAILY_MARK_BUDGET: '10' }
+  for (const token of ['C', 'D', 'E']) {
+    await expectStatus(await worker.fetch(save(`${token}`.repeat(43), true), limitedEnv, {}), 200, `shared mark ${token} stays within daily cap`)
+  }
+  await expectStatus(await worker.fetch(save('F'.repeat(43), true), limitedEnv, {}), 200, 'shared marks are allowed through the 70% protection threshold')
+  const limited = await worker.fetch(save('G'.repeat(43), true), limitedEnv, {})
+  await expectStatus(limited, 429, 'new shared marks pause at the daily protection threshold')
+  assert.ok(Number(limited.headers.get('retry-after')) > 0, 'daily cooldown supplies Retry-After')
+  await expectStatus(await worker.fetch(save(tokenB, false), limitedEnv, {}), 200, 'unsave remains available during the write cooldown')
+  await expectStatus(await worker.fetch(save('C'.repeat(43), true), limitedEnv, {}), 200, 'an existing shared mark remains idempotent during the cooldown')
+  await db.prepare('DELETE FROM opportunity_interest_budget WHERE singleton = 1').run()
+  await db.prepare('INSERT INTO opportunity_interest_marks (opportunity_id, browser_digest) VALUES (?, ?)')
+    .bind(opportunityId, 'e'.repeat(64)).run()
+  const compatBudget = await db.prepare('SELECT daily_budget_marks, used_marks FROM opportunity_interest_budget WHERE singleton = 1').first()
+  assert.deepEqual(compatBudget, { daily_budget_marks: 1000, used_marks: 1 }, 'migration-first insert remains compatible and initializes aggregate usage')
+  await db.prepare('DELETE FROM opportunity_interest_marks WHERE opportunity_id = ? AND browser_digest = ?')
+    .bind(opportunityId, 'e'.repeat(64)).run()
+  console.log('[local interest/verification smoke] idempotent anonymous saves, daily cooldown, public counts, editor denial, admin verification/audit, and same-origin checks passed')
 } finally {
   await vite?.close()
   await platform?.dispose()

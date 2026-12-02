@@ -28,6 +28,7 @@ type AppEnv = CatalogueApiEnv & SourceSchedulerEnv & TelegramOptInEnv & Telegram
   INITIAL_ADMIN_BOOTSTRAP_TOKEN?: string
   GOOGLE_OAUTH_CLIENT_ID?: string
   STAFF_IDENTITY_HMAC_KEY?: string
+  SHARED_INTEREST_DAILY_MARK_BUDGET?: string
 }
 
 export default {

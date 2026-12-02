@@ -9,6 +9,7 @@ export interface OperationsRouteEnv {
   STAFF_IDENTITY_HMAC_KEY?: string
   SOURCE_COLLECTION_ENABLED?: string
   SOURCE_SCAN_DAILY_BUDGET?: string
+  SHARED_INTEREST_DAILY_MARK_BUDGET?: string
   TELEGRAM_ALERTS_ENABLED?: string
   TELEGRAM_RETENTION_POLICY_VERSION?: string
   TELEGRAM_BOT_TOKEN?: string
@@ -32,6 +33,12 @@ function readScanBudget(value: string | undefined): number {
   if (value === undefined) return 12
   const parsed = Number(value)
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 10_000 ? parsed : 12
+}
+
+function readSharedInterestBudget(value: string | undefined): number {
+  if (value === undefined) return 1_000
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed >= 10 && parsed <= 10_000 ? parsed : 1_000
 }
 
 function readDeliveryBudget(value: string | undefined): number {
@@ -175,10 +182,11 @@ export async function handleAdminOperationsRequest(
   const today = nowIso.slice(0, 10)
   const dayStart = `${today}T00:00:00.000Z`
   const scanBudget = readScanBudget(env.SOURCE_SCAN_DAILY_BUDGET)
+  const sharedInterestBudget = readSharedInterestBudget(env.SHARED_INTEREST_DAILY_MARK_BUDGET)
 
   try {
     const activitySince = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
-    const [summaryResult, scanResult, aiResult, runResult, sourcesResult, controlResult, telegramControlResult, deliveryControlResult, aiControlResult, deliveryResult, linkBudgetResult, activityResult] = await env.CATALOGUE_DB.batch([
+    const [summaryResult, scanResult, aiResult, runResult, sourcesResult, controlResult, telegramControlResult, deliveryControlResult, aiControlResult, deliveryResult, linkBudgetResult, interestBudgetResult, activityResult] = await env.CATALOGUE_DB.batch([
       env.CATALOGUE_DB.prepare(`
         SELECT
           (SELECT COUNT(*) FROM sources WHERE trust_state = 'trusted' AND enabled = 1) AS trusted_enabled_sources,
@@ -251,6 +259,10 @@ export async function handleAdminOperationsRequest(
           (SELECT COUNT(*) FROM telegram_link_challenges WHERE expires_at > ?) AS active_links
       `).bind(today, today, today, nowIso),
       env.CATALOGUE_DB.prepare(`
+        SELECT daily_budget_marks, used_marks, updated_at
+        FROM opportunity_interest_budget WHERE singleton = 1 AND utc_day = ? LIMIT 1
+      `).bind(today),
+      env.CATALOGUE_DB.prepare(`
         SELECT
           COUNT(*) AS total,
           SUM(CASE WHEN action = 'opportunity_published' THEN 1 ELSE 0 END) AS published,
@@ -307,6 +319,11 @@ export async function handleAdminOperationsRequest(
       used_links: number | null
       active_link_cap: number | null
       active_links: number
+    } | undefined
+    const interestBudget = interestBudgetResult.results?.[0] as {
+      daily_budget_marks: number
+      used_marks: number
+      updated_at: string
     } | undefined
     const activity = activityResult.results?.[0] as {
       total: number; published: number | null; archived: number | null; reopened_for_review: number | null
@@ -379,6 +396,9 @@ export async function handleAdminOperationsRequest(
       },
       sourceScans: usage(scan?.used_scans ?? 0, scan?.reserved_scans ?? 0, Math.min(scanBudget, scan?.daily_budget_scans ?? scanBudget)),
       sourceScanWindowInitialized: Boolean(scan),
+      sharedInterestMarks: usage(interestBudget?.used_marks ?? 0, 0,
+        Math.min(sharedInterestBudget, interestBudget?.daily_budget_marks ?? sharedInterestBudget)),
+      sharedInterestMarkWindowInitialized: Boolean(interestBudget),
       inference: ai ? {
         configured: true,
         ...usage(ai.used_units, ai.reserved_units, ai.daily_budget_units),

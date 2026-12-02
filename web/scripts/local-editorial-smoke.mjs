@@ -73,8 +73,8 @@ async function main() {
     const db = platform.env.CATALOGUE_DB
     assert.ok(db, 'local D1 binding is available')
     const migrationCount = await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()
-    assert.equal(migrationCount.count, 18, 'all 18 migrations applied to the disposable database')
-    log('18 migrations applied to a disposable local D1 database')
+    assert.equal(migrationCount.count, 19, 'all 19 migrations applied to the disposable database')
+    log('19 migrations applied to a disposable local D1 database')
     const { handleEditorialCandidatesRequest } = await vite.ssrLoadModule('/worker/editorial/routes.ts')
     const { handleAdminOperationsRequest } = await vite.ssrLoadModule('/worker/identity/operations-route.ts')
     const { handleCatalogueRequest } = await vite.ssrLoadModule('/worker/catalogue-api.ts')

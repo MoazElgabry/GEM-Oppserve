@@ -207,6 +207,7 @@ function App() {
   const [pendingInterestSave, setPendingInterestSave] = useState<string | null>(null)
   const [showInterestConsent, setShowInterestConsent] = useState(false)
   const [interestCounts, setInterestCounts] = useState<Map<string, number>>(() => new Map())
+  const [interestSyncNotice, setInterestSyncNotice] = useState('')
 
   useEffect(() => {
     const timer = window.setInterval(() => setDiscoveryClock(new Date()), 60 * 60 * 1000)
@@ -551,10 +552,15 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ opportunityId: id, deviceToken: token, saved: isSaved }),
       })
+      if (response.status === 429) {
+        setInterestSyncNotice('Shared save counts are paused for today. Your shortlist is still saved on this device.')
+        return
+      }
       if (!response.ok) return
       const result = await response.json() as { opportunityId?: unknown; interestCount?: unknown }
       if (result.opportunityId === id && typeof result.interestCount === 'number' && Number.isSafeInteger(result.interestCount) && result.interestCount >= 0) {
         setInterestCount(id, result.interestCount)
+        setInterestSyncNotice('')
       }
     } catch { /* Saving stays local if the anonymous count service is unavailable. */ }
   }
@@ -705,6 +711,7 @@ function App() {
     </nav><div className="sidebar-rule" /><div className="sidebar-label">YOUR FOCUS</div><div className="focus-list">{selectedFields.length ? selectedFields.slice(0, 4).map(field => <span key={field.id}><i />{field.label}</span>) : <p>Explore across all fields</p>}</div><button className="edit-focus" onClick={editPreferences}>Edit my interests <Glyph className="glyph-compact">↗</Glyph></button><div className="sidebar-data"><div className="sidebar-label">YOUR DATA</div><button className="export-local-data" onClick={downloadLocalData}>Download a copy</button><button className="export-local-data" onClick={() => { setPendingInterestSave(null); setShowInterestConsent(true) }}>Shared save counts: {interestSharing ? 'On' : 'Off'}</button><button className="clear-local-data" onClick={clearLocalData}>Clear saved data</button><p className="local-storage-note">{localStorageAvailable ? 'Preferences stay on this device.' : 'Preferences last for this visit.'}</p></div><div className="sidebar-bottom"><div className="source-status"><span className="status-dot" /><div><b>Curated opportunities</b><small>Source review in progress</small></div></div><span className="prototype-badge">EARLY PREVIEW</span></div></aside>
     <main className="main-content">
       <header className="topbar"><div className="mobile-brand"><Brand /></div><div className="breadcrumb">Discover <span>/</span> <b>{screen}</b></div><div className="topbar-right">{import.meta.env.DEV && <button className="dev-operations-link" onClick={() => setShowOperationsPreview(true)}>Operations preview</button>}<button className="alerts-open-button" aria-label="Set up personalized Telegram alerts" onClick={() => setShowTelegramAlerts(true)}><HeaderIcon kind="telegram" /><span>Telegram alerts</span></button><button className="avatar-button" aria-label="Edit interests" onClick={editPreferences}><HeaderIcon kind="interests" /></button></div></header>
+      {interestSyncNotice && <div className="interest-sync-notice" role="status">{interestSyncNotice}</div>}
       <div className="content-wrap">
         <div className={`catalogue-notice notice-${catalogueMode}`} role="status" aria-live="polite">
           {catalogueMode === 'live' ? (catalogue.opportunities.length ? 'Reviewed catalogue · source evidence is available on each opportunity.' : 'Catalogue connected · no reviewed opportunities are published yet.') :

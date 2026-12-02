@@ -70,13 +70,14 @@ async function main() {
     const { handleCatalogueRequest } = await vite.ssrLoadModule('/worker/catalogue-api.ts')
     const db = platform.env.CATALOGUE_DB
     assert.ok(db, 'local D1 binding is available')
-    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 18)
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()).count, 19)
 
     const editorAccess = { getIdentity: async () => ({ user_uuid: editorSubject }) }
     const adminAccess = { getIdentity: async () => ({ user_uuid: adminSubject }) }
     const env = {
       CATALOGUE_DB: db,
       SOURCE_SCAN_DAILY_BUDGET: '10',
+      SHARED_INTEREST_DAILY_MARK_BUDGET: '1000',
       TELEGRAM_LINK_DAILY_BUDGET: '50',
       TELEGRAM_DELIVERY_DAILY_BUDGET: '30',
     }
@@ -118,8 +119,12 @@ async function main() {
         (window_start, daily_budget_links, used_links, active_link_cap, updated_at)
         VALUES (?, 50, 35, 12, ?)`)
         .bind(today, timestamp),
+      db.prepare(`INSERT INTO opportunity_interest_budget
+        (singleton, utc_day, daily_budget_marks, used_marks, updated_at)
+        VALUES (1, ?, 1000, 700, ?)`)
+        .bind(today, timestamp),
     ])
-    log('18 migrations and synthetic editor, administrator, source, run, and budget records prepared')
+    log('19 migrations and synthetic editor, administrator, source, run, and budget records prepared')
 
     await expectStatus(await handleAdminOperationsRequest(makeRequest('/api/admin/operations'), {}), 401, 'anonymous dashboard read')
     await expectStatus(await handleAdminOperationsRequest(makeRequest('/api/admin/operations'), env, editorAccess), 403, 'editor dashboard read')
@@ -132,6 +137,9 @@ async function main() {
     assert.equal(dashboard.sourceRunsToday.blocked, 1)
     assert.equal(dashboard.sourceScans.percent, 70)
     assert.equal(dashboard.sourceScans.mode, 'protect')
+    assert.equal(dashboard.sharedInterestMarks.percent, 70)
+    assert.equal(dashboard.sharedInterestMarks.mode, 'protect')
+    assert.equal(dashboard.sharedInterestMarkWindowInitialized, true)
     assert.equal(dashboard.inference.percent, 70)
     assert.equal(dashboard.inference.mode, 'protect')
     assert.equal(dashboard.telegramDelivery.budget.percent, 70)

@@ -102,7 +102,7 @@ async function main() {
     const db = platform.env.CATALOGUE_DB
     assert.ok(db, 'local D1 binding is available')
     const migrations = await db.prepare('SELECT COUNT(*) AS count FROM d1_migrations').first()
-    assert.equal(migrations.count, 18)
+    assert.equal(migrations.count, 19)
     const { collectConfiguredSource } = await vite.ssrLoadModule('/worker/ingestion/collect-source.ts')
     const { runScheduledSourceSweep } = await vite.ssrLoadModule('/worker/ingestion/scheduler.ts')
     const { handleEditorialCandidatesRequest } = await vite.ssrLoadModule('/worker/editorial/routes.ts')

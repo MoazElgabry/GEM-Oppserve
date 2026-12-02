@@ -14,7 +14,7 @@ The full app is a React + TypeScript + Vite single-page interface wired to Cloud
 
 For the isolated D1 path, `npm run db:migrate:local` applies the checked-in migrations to Wrangler's local database and `npm run dev:d1` selects `wrangler.local.jsonc`, which binds `CATALOGUE_DB` to local-only storage. The command pins local persistence to ignored `.wrangler/local-d1` and includes `--local`; never use this file for deployment. Local D1 workflow checks use disposable databases.
 
-A separate SQLite-level schema check applied the initial five migrations to `.wrangler/schema-validation.sqlite` with Node's built-in SQLite module. Current schema validation uses the disposable D1 workflow smoke scripts and all 18 checked-in migrations. Local checks do not validate Cloudflare hosted D1 behavior.
+A separate SQLite-level schema check applied the initial five migrations to `.wrangler/schema-validation.sqlite` with Node's built-in SQLite module. Current schema validation uses the disposable D1 workflow smoke scripts and all 19 checked-in migrations. Local checks do not validate Cloudflare hosted D1 behavior.
 
 ## First prototype slice
 

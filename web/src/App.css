@@ -398,3 +398,16 @@
   .mobile-nav { gap: 4px; padding-inline: 7px; }
   .mobile-nav button { font-size: 11px; }
 }
+.interest-sync-notice {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0 auto;
+  max-width: 1280px;
+  padding: 11px 22px;
+  color: var(--ink-800, #35594f);
+  background: #edf3ed;
+  border-bottom: 1px solid #cbd8cd;
+  font-size: 14px;
+  line-height: 1.45;
+}
